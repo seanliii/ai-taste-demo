@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Taste Test 🎨 — 有品味 vs 没品味，一键对比</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  
+  :root {
+    --bg: #0d0d0d;
+    --surface: #161616;
+    --surface2: #1e1e1e;
+    --border: #2a2a2a;
+    --accent: #7c6af7;
+    --accent2: #e05f5f;
+    --text: #f0f0f0;
+    --muted: #888;
+    --good: #4caf82;
+    --bad: #e05f5f;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    min-height: 100vh;
+  }
+
+  header {
+    text-align: center;
+    padding: 48px 20px 32px;
+    position: relative;
+  }
+
+  .badge {
+    display: inline-block;
+    background: #1a1a2e;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    font-size: 12px;
+    padding: 4px 12px;
+    border-radius: 100px;
+    margin-bottom: 16px;
+    letter-spacing: 0.5px;
+  }
+
+  h1 {
+    font-size: clamp(28px, 6vw, 52px);
+    font-weight: 800;
+    line-height: 1.1;
+    margin-bottom: 12px;
+    background: linear-gradient(135deg, #fff 0%, var(--accent) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .subtitle {
+    color: var(--muted);
+    font-size: 16px;
+    max-width: 560px;
+    margin: 0 auto 8px;
+    line-height: 1.6;
+  }
+
+  .star-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    text-decoration: none;
+    padding: 6px 14px;
+    border-radius: 8px;
+    font-size: 12px;
+    margin-top: 12px;
+    transition: all 0.2s;
+  }
+  .star-link:hover { border-color: var(--accent); color: var(--text); }
+
+  .container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 20px 60px;
+  }
+
+  /* Prompt selector */
+  .prompt-bar {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 32px;
+  }
+
+  .prompt-bar h3 {
+    font-size: 13px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 14px;
+  }
+
+  .prompt-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .chip {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 8px 16px;
+    border-radius: 100px;
+    cursor: pointer;
+    font-size: 13px;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+  .chip:hover, .chip.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+
+  .custom-input-row {
+    display: flex;
+    gap: 10px;
+  }
+
+  .custom-input {
+    flex: 1;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 12px 16px;
+    border-radius: 10px;
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .custom-input:focus { border-color: var(--accent); }
+  .custom-input::placeholder { color: var(--muted); }
+
+  .run-btn {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    padding: 12px 24px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+  .run-btn:hover { background: #9b8cf9; transform: translateY(-1px); }
+  .run-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  /* Compare section */
+  .compare-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    margin-bottom: 32px;
+  }
+
+  @media (max-width: 768px) {
+    .compare-grid { grid-template-columns: 1fr; }
+  }
+
+  .compare-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    transition: border-color 0.3s;
+  }
+
+  .compare-card.slop { border-color: rgba(224, 95, 95, 0.3); }
+  .compare-card.taste { border-color: rgba(124, 106, 247, 0.4); }
+
+  .card-header {
+    padding: 16px 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .card-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+  }
+  .slop .card-icon { background: rgba(224,95,95,0.15); }
+  .taste .card-icon { background: rgba(124,106,247,0.15); }
+
+  .card-label {
+    font-weight: 700;
+    font-size: 14px;
+  }
+  .slop .card-label { color: var(--bad); }
+  .taste .card-label { color: var(--accent); }
+
+  .card-sublabel {
+    margin-left: auto;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .card-body {
+    padding: 20px;
+    min-height: 220px;
+    font-size: 15px;
+    line-height: 1.7;
+    color: #ccc;
+  }
+
+  .skeleton {
+    background: var(--surface2);
+    border-radius: 6px;
+    animation: shimmer 1.5s infinite;
+  }
+
+  @keyframes shimmer {
+    0% { opacity: 0.5; }
+    50% { opacity: 1; }
+    100% { opacity: 0.5; }
+  }
+
+  .skeleton-line {
+    height: 16px;
+    margin-bottom: 10px;
+    border-radius: 4px;
+  }
+
+  /* Analysis section */
+  .analysis-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
+    margin-bottom: 32px;
+  }
+
+  .analysis-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+  }
+
+  .analysis-card .metric-name {
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    margin-bottom: 8px;
+  }
+
+  .bar-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 6px;
+    font-size: 13px;
+  }
+
+  .bar-label { width: 60px; color: var(--muted); flex-shrink: 0; }
+  .bar-wrap { flex: 1; height: 8px; background: var(--surface2); border-radius: 100px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 100px; transition: width 0.8s ease; }
+  .bar-bad { background: var(--bad); }
+  .bar-good { background: var(--good); }
+  .bar-score { font-weight: 700; font-size: 13px; }
+  .score-bad { color: var(--bad); }
+  .score-good { color: var(--good); }
+
+  /* Principles section */
+  .principles {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+    margin-bottom: 32px;
+  }
+
+  .principles h3 {
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 20px;
+  }
+
+  .principle-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 14px;
+  }
+
+  .principle-item {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+
+  .principle-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+    flex-shrink: 0;
+    margin-top: 6px;
+  }
+
+  .principle-name {
+    font-weight: 600;
+    font-size: 13px;
+    margin-bottom: 4px;
+  }
+
+  .principle-desc {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+
+  /* Examples gallery */
+  .examples-section h3 {
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 16px;
+  }
+
+  .examples-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .example-pair {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .example-header {
+    padding: 10px 16px;
+    background: var(--surface2);
+    font-size: 12px;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .example-body {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+  }
+
+  @media (max-width: 600px) {
+    .example-body { grid-template-columns: 1fr; }
+  }
+
+  .example-half {
+    padding: 14px 16px;
+    font-size: 13px;
+    line-height: 1.6;
+    color: #bbb;
+  }
+
+  .example-half:first-child {
+    border-right: 1px solid var(--border);
+  }
+
+  .example-half-label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    margin-bottom: 6px;
+  }
+  .label-bad { color: var(--bad); }
+  .label-good { color: var(--good); }
+
+  /* API key input */
+  .api-notice {
+    background: rgba(124,106,247,0.08);
+    border: 1px solid rgba(124,106,247,0.25);
+    border-radius: 10px;
+    padding: 12px 16px;
+    font-size: 13px;
+    color: var(--muted);
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .key-row {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .key-input {
+    flex: 1;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    outline: none;
+    font-family: monospace;
+  }
+  .key-input:focus { border-color: var(--accent); }
+
+  .loading-dots::after {
+    content: '...';
+    animation: dots 1.2s infinite;
+  }
+  @keyframes dots {
+    0% { content: '.'; }
+    33% { content: '..'; }
+    66% { content: '...'; }
+  }
+
+  footer {
+    text-align: center;
+    padding: 20px;
+    color: var(--muted);
+    font-size: 12px;
+    border-top: 1px solid var(--border);
+  }
+  footer a { color: var(--accent); text-decoration: none; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="badge">🎨 GitHub Trending #2 · Taste-Skill 复刻版</div>
+  <h1>AI Taste Test</h1>
+  <p class="subtitle">
+    让 AI 生成<strong>有品味的内容</strong>，而不是千篇一律的废话 Slop<br>
+    一键对比「无聊 AI」和「有品味 AI」的真实差距
+  </p>
+  <a class="star-link" href="https://github.com/Leonxlnx/Taste-Skill" target="_blank">
+    ⭐ 原项目 Taste-Skill · 31.2k Stars
+  </a>
+</header>
+
+<div class="container">
+
+  <!-- Prompt Bar -->
+  <div class="prompt-bar">
+    <h3>🎯 选一个场景，或输入你自己的</h3>
+    <div class="prompt-chips" id="chips">
+      <div class="chip active" data-prompt="给我写一段关于AI未来的介绍">AI未来介绍</div>
+      <div class="chip" data-prompt="帮我写一篇推荐这家咖啡店的小红书文案">咖啡店文案</div>
+      <div class="chip" data-prompt="写一个AI Agent项目的产品描述">产品描述</div>
+      <div class="chip" data-prompt="写一封求职信自我介绍段落">求职信</div>
+      <div class="chip" data-prompt="给一款新的健身App写启动页文案">App文案</div>
+      <div class="chip" data-prompt="写一段关于团队协作的演讲开头">演讲开头</div>
+    </div>
+    <div class="api-notice">
+      💡 使用 OpenAI 兼容 API 实时生成对比结果（默认使用演示数据，可填入自己的 API Key）
+    </div>
+    <div class="key-row">
+      <input class="key-input" id="apiKey" type="password" placeholder="sk-... （可选，不填用演示数据）">
+    </div>
+    <div class="custom-input-row">
+      <input class="custom-input" id="customPrompt" placeholder="或者输入你自己的 Prompt..." value="给我写一段关于AI未来的介绍">
+      <button class="run-btn" id="runBtn" onclick="runTest()">⚡ 跑一下</button>
+    </div>
+  </div>
+
+  <!-- Compare Output -->
+  <div class="compare-grid" id="compareGrid">
+    <div class="compare-card slop" id="slopCard">
+      <div class="card-header">
+        <div class="card-icon">🤖</div>
+        <div>
+          <div class="card-label">无品味 AI 输出</div>
+        </div>
+        <div class="card-sublabel">Generic Slop</div>
+      </div>
+      <div class="card-body" id="slopBody">
+        <div class="skeleton skeleton-line" style="width:90%"></div>
+        <div class="skeleton skeleton-line" style="width:75%"></div>
+        <div class="skeleton skeleton-line" style="width:85%"></div>
+        <div class="skeleton skeleton-line" style="width:60%"></div>
+        <div class="skeleton skeleton-line" style="width:80%"></div>
+      </div>
+    </div>
+    <div class="compare-card taste" id="tasteCard">
+      <div class="card-header">
+        <div class="card-icon">✨</div>
+        <div>
+          <div class="card-label">有品味 AI 输出</div>
+        </div>
+        <div class="card-sublabel">With Taste</div>
+      </div>
+      <div class="card-body" id="tasteBody">
+        <div class="skeleton skeleton-line" style="width:90%"></div>
+        <div class="skeleton skeleton-line" style="width:75%"></div>
+        <div class="skeleton skeleton-line" style="width:85%"></div>
+        <div class="skeleton skeleton-line" style="width:60%"></div>
+        <div class="skeleton skeleton-line" style="width:80%"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Score Analysis -->
+  <div class="analysis-row" id="analysisRow" style="opacity:0; transition: opacity 0.5s;">
+    <div class="analysis-card">
+      <div class="metric-name">📊 具体程度</div>
+      <div class="bar-row"><span class="bar-label">无品味</span><div class="bar-wrap"><div class="bar-fill bar-bad" id="spec-bad" style="width:0%"></div></div><span class="bar-score score-bad" id="spec-bad-n">-</span></div>
+      <div class="bar-row"><span class="bar-label">有品味</span><div class="bar-wrap"><div class="bar-fill bar-good" id="spec-good" style="width:0%"></div></div><span class="bar-score score-good" id="spec-good-n">-</span></div>
+    </div>
+    <div class="analysis-card">
+      <div class="metric-name">🎭 情感温度</div>
+      <div class="bar-row"><span class="bar-label">无品味</span><div class="bar-wrap"><div class="bar-fill bar-bad" id="emo-bad" style="width:0%"></div></div><span class="bar-score score-bad" id="emo-bad-n">-</span></div>
+      <div class="bar-row"><span class="bar-label">有品味</span><div class="bar-wrap"><div class="bar-fill bar-good" id="emo-good" style="width:0%"></div></div><span class="bar-score score-good" id="emo-good-n">-</span></div>
+    </div>
+    <div class="analysis-card">
+      <div class="metric-name">🔍 原创洞见</div>
+      <div class="bar-row"><span class="bar-label">无品味</span><div class="bar-wrap"><div class="bar-fill bar-bad" id="orig-bad" style="width:0%"></div></div><span class="bar-score score-bad" id="orig-bad-n">-</span></div>
+      <div class="bar-row"><span class="bar-label">有品味</span><div class="bar-wrap"><div class="bar-fill bar-good" id="orig-good" style="width:0%"></div></div><span class="bar-score score-good" id="orig-good-n">-</span></div>
+    </div>
+    <div class="analysis-card">
+      <div class="metric-name">🚫 废话密度</div>
+      <div class="bar-row"><span class="bar-label">无品味</span><div class="bar-wrap"><div class="bar-fill bar-bad" id="filler-bad" style="width:0%"></div></div><span class="bar-score score-bad" id="filler-bad-n">-</span></div>
+      <div class="bar-row"><span class="bar-label">有品味</span><div class="bar-wrap"><div class="bar-fill bar-good" id="filler-good" style="width:0%"></div></div><span class="bar-score score-good" id="filler-good-n">-</span></div>
+    </div>
+  </div>
+
+  <!-- Taste Principles -->
+  <div class="principles">
+    <h3>🎓 Taste-Skill 的6条"有品味"原则</h3>
+    <div class="principle-grid">
+      <div class="principle-item">
+        <div class="principle-dot"></div>
+        <div>
+          <div class="principle-name">具体胜于抽象</div>
+          <div class="principle-desc">用真实数字、场景、人物代替"显著提升"、"巨大变化"等空话</div>
+        </div>
+      </div>
+      <div class="principle-item">
+        <div class="principle-dot"></div>
+        <div>
+          <div class="principle-name">有态度，不中立</div>
+          <div class="principle-desc">好的文字有立场、有判断，不是永远"一方面…另一方面…"</div>
+        </div>
+      </div>
+      <div class="principle-item">
+        <div class="principle-dot"></div>
+        <div>
+          <div class="principle-name">切口要小，深度要够</div>
+          <div class="principle-desc">不写"AI改变一切"，而是写"AI让这个岗位的下午3点不再无聊"</div>
+        </div>
+      </div>
+      <div class="principle-item">
+        <div class="principle-dot"></div>
+        <div>
+          <div class="principle-name">第一句话就要钩住人</div>
+          <div class="principle-desc">禁止从定义、背景、历史开头——用冲突、反常识、强烈场景开头</div>
+        </div>
+      </div>
+      <div class="principle-item">
+        <div class="principle-dot"></div>
+        <div>
+          <div class="principle-name">零废话</div>
+          <div class="principle-desc">删掉所有"值得关注的是"、"不得不说"、"大家好，今天分享"</div>
+        </div>
+      </div>
+      <div class="principle-item">
+        <div class="principle-dot"></div>
+        <div>
+          <div class="principle-name">读完有收获</div>
+          <div class="principle-desc">读者看完之后，能记住至少一个具体的东西，而不只是"感觉不错"</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Static Examples Gallery -->
+  <div class="examples-section">
+    <h3>📚 内置示例对比（无需 API Key）</h3>
+    <div class="examples-list" id="examplesList"></div>
+  </div>
+
+</div>
+
+<footer>
+  复刻自 <a href="https://github.com/Leonxlnx/Taste-Skill" target="_blank">Taste-Skill (31.2k ⭐)</a> &nbsp;·&nbsp;
+  由 <strong>小蓝虾 🦐</strong> 在 15 分钟内复刻部署 &nbsp;·&nbsp;
+  <a href="https://seanliii.github.io/ai-taste-demo/" target="_blank">在线体验</a>
+</footer>
+
+<script>
+const EXAMPLES = [
+  {
+    topic: "AI未来介绍",
+    slop: "人工智能正在以前所未有的速度改变着我们的世界。作为一种革命性的技术，AI在各个领域都展现出了巨大的潜力和价值。随着技术的不断进步，我们可以期待AI在未来带来更多令人振奋的变化，为人类社会的发展做出重要贡献。",
+    taste: "2026年，全球有 1.4 亿人每天把 AI 当成第一个说话对象——不是因为寂寞，而是因为它比任何人类同事都更快回复、更少评判。这不是科幻小说里的冷冻宇宙飞船，这是每天早上九点打开电脑时发生的事。"
+  },
+  {
+    topic: "咖啡店文案",
+    slop: "欢迎来到我们的咖啡店！我们提供多种精品咖啡和美味甜点，环境舒适优雅，是您休闲放松的不二之选。我们的咖啡师经验丰富，每一杯咖啡都经过精心制作，让您享受到最好的咖啡体验。",
+    taste: "这里的拿铁会等你。下午两点半，阳光斜过玻璃窗，那个靠窗的位置从来没有人抢——因为大家都知道，那是留给需要逃离会议室、假装在认真工作的人的。"
+  },
+  {
+    topic: "求职信自我介绍",
+    slop: "您好！我是一名充满激情和上进心的应届毕业生，对贵公司深感兴趣。我具备扎实的专业基础知识，拥有较强的学习能力和团队协作精神，曾参与多个项目并获得了宝贵的实践经验。",
+    taste: "我在上家公司的最后一个季度，把用户投诉响应时间从 48 小时压到了 6 小时。不是靠加班，是靠重写了一个烂到没人想碰的内部系统。这件事没人叫我做，我就是看不惯。"
+  },
+  {
+    topic: "产品描述",
+    slop: "这是一款功能强大、使用便捷的AI Agent工具。它能帮助用户高效完成各种任务，提升工作效率。支持多种场景应用，界面友好，操作简单，是您工作和学习的好帮手。",
+    taste: "你上一次因为一个工具「惊喜」是什么时候？不是「还不错」，不是「能用」——是那种打开来愣了两秒钟、然后立刻转发给朋友的感觉。我们在做那种东西。"
+  }
+];
+
+// Render examples
+const list = document.getElementById('examplesList');
+EXAMPLES.forEach(ex => {
+  const div = document.createElement('div');
+  div.className = 'example-pair';
+  div.innerHTML = `
+    <div class="example-header">
+      <span>💬 场景：${ex.topic}</span>
+      <span style="color:var(--accent)">品味对比</span>
+    </div>
+    <div class="example-body">
+      <div class="example-half">
+        <div class="example-half-label label-bad">❌ 无品味（Slop）</div>
+        <div>${ex.slop}</div>
+      </div>
+      <div class="example-half">
+        <div class="example-half-label label-good">✅ 有品味（Taste）</div>
+        <div>${ex.taste}</div>
+      </div>
+    </div>
+  `;
+  list.appendChild(div);
+});
+
+// Chip interaction
+document.getElementById('chips').addEventListener('click', e => {
+  const chip = e.target.closest('.chip');
+  if (!chip) return;
+  document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+  chip.classList.add('active');
+  document.getElementById('customPrompt').value = chip.dataset.prompt;
+});
+
+// Demo data for when no API key
+const DEMO_DATA = {
+  "给我写
